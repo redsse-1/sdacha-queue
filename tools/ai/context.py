@@ -20,9 +20,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+from tools.check_refs import DECISIONS, cited  # noqa: E402
 from tools.reglament import active_text  # noqa: E402
-
-SECTION_RE = re.compile(r"§\s?(\d+)(?:\.(\d+))?")
 
 
 def sh(*cmd: str) -> str:
@@ -49,10 +48,8 @@ def reg_points(text: str) -> dict[str, str]:
 
 
 def cited_points(*texts: str) -> list[str]:
-    out = set()
-    for t in texts:
-        for sec, pt in SECTION_RE.findall(t):
-            out.add(f"{sec}.{pt}" if pt else sec)
+    """Cited clauses, ranges like §3.3–3.5 expanded — the same reading as in check_refs."""
+    out = {p for t in texts for p in cited(t)}
     return sorted(out, key=lambda s: [int(x) for x in s.split(".")])
 
 
@@ -70,6 +67,14 @@ def reg_excerpt(points: list[str]) -> str:
     return f"## Reglament {reg_id} — quoted clauses only\n\n{body}\n"
 
 
+def decisions_excerpt(*texts: str) -> str:
+    """The owner decisions (D-NN) and open questions (Q-NN) the texts refer to; empty if none."""
+    ids = {i for t in texts for i in re.findall(r"\b[DQ]-\d+\b", t)}
+    items = re.split(r"^(?=- (?:~~)?\*\*[DQ]-\d+)|^(?=## )", DECISIONS.read_text(encoding="utf-8"), flags=re.M)
+    found = [i.strip() for i in items if (m := re.match(r"- (?:~~)?\*\*([DQ]-\d+)", i)) and m.group(1) in ids]
+    return "## Owner decisions and open questions — quoted ones only\n\n" + "\n".join(found) + "\n" if found else ""
+
+
 def block(title: str, body: str, lang: str = "") -> str:
     return f"## {title}\n\n```{lang}\n{body.rstrip()}\n```\n"
 
@@ -81,7 +86,7 @@ def review(base: str, head: str, checks: str | None) -> str:
               ":(exclude)package-lock.json", ":(exclude)*/schema.d.ts")
     log = sh("git", "log", "--format=- %h %s", f"{base}..{head}")
     specs = sorted({f.split("/")[2] for f in files if f.startswith("openspec/specs/")}
-                   | {p.parent.parent.name for f in files if f.startswith("openspec/changes/")
+                   | {p.parent.name for f in files if f.startswith("openspec/changes/")
                       for p in [Path(f)] if "specs" in p.parts})
     spec_text = ""
     for name in specs:
@@ -99,7 +104,8 @@ def review(base: str, head: str, checks: str | None) -> str:
     # The diff goes right after the checks: llm_step trims the context from the end, and the specs
     # are cheaper to lose than the subject of the review. Found by the AI review of PR #3.
     parts += [block("Diff (generated and lock files excluded)", diff, "diff"),
-              reg_excerpt(cited_points(diff, spec_text)), spec_text]
+              reg_excerpt(cited_points(diff, spec_text)),
+              decisions_excerpt(diff, spec_text), spec_text]
     return "\n".join(p for p in parts if p)
 
 

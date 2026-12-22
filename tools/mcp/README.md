@@ -9,14 +9,17 @@ Standard library Python only, no network, no keys.
 
 The reglament in force — `reglament://REG-QUEUE-2` (the edition is picked by `status: active`, not
 by number). OpenSpec specs — `spec://windows`, `spec://booking`, `spec://attendance`. The contract —
-`contract://openapi`, versioned from `info.version`. The repository rules for agents —
+`contract://openapi`, versioned from `info.version`. The owner decisions and open questions —
+`decisions://owner`, the state map — `design://state-map`, the active OpenSpec changes —
+`change://<id>` (proposals, not in force). The repository rules for agents —
 `agents://AGENTS.md`, and the project skill «how to change a booking rule» — `skill://rule-change`.
 
 ## Tools — `tools/call`
 
 `search_reglament` finds a reglament clause or a help article for a question; `tools/support/retrieve.py`
-does the work — BM25 with an applicability filter. `task_context` finds reglament clauses quoted in
-an issue text; `tools/ai/context.py` does it (`cited_points` and `reg_excerpt`). `check_refs` runs
+does the work — BM25 with an applicability filter. `task_context` finds reglament clauses, owner
+decisions and open questions quoted in an issue text; `tools/ai/context.py` does it (`cited_points`,
+`reg_excerpt` and `decisions_excerpt`). `check_refs` runs
 the reglament → specs → contract trace from `tools/check_refs.py`.
 
 The server computes nothing of its own: the rules are not duplicated, it only exposes what the

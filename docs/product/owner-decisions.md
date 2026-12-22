@@ -57,3 +57,39 @@ the course author.
   (`startsAt ≤ serverNow`) is not booked by anyone, a teacher included: `409 TOO_LATE`. A slot that
   has not started is booked by a teacher at any lead time — the 2-hour threshold (§3.4) applies to
   self-booking only.
+- **D-22. Can a teacher close booking for a window without cancelling it?** Yes. A teacher picks a
+  specific window and temporarily closes booking, giving a reason; the window itself is not
+  cancelled. A student sees the window marked "Booking closed" and the reason, but cannot book its
+  slots. This state looks different from a cancelled window, a taken slot and other refusals. After
+  the window is reopened, available slots are booked by the regular rules. Bulk closing,
+  notifications, approvals and moving bookings are not included. Source: the owner's scenario in the
+  December 2026 homework, restated without additions; what it leaves open is listed below.
+
+## Open questions
+
+An agent does not answer these and does not pick a default. «blocks `<change>`» means that the
+contract and the code of that change wait for the answer: `tools/ai/pr_checks.py` fails such a PR.
+When the owner answers, add a D-NN and strike the question through: `- ~~**Q-NN …~~ Closed by D-NN`.
+
+- **Q-01 (blocks `close-window-booking`). What happens to active bookings when booking is closed?**
+  D-22 says only that the window is not cancelled. Do they stay active, and do self-cancellation
+  (§4.1) and attendance (§5.1) work as usual?
+- **Q-02 (blocks `close-window-booking`). Can a teacher book a student into a closed window?** D-22
+  speaks about the student only; a teacher already bypasses §3.4 and §3.5 (D-21).
+- **Q-03 (blocks `close-window-booking`). Who closes and who sees it?** May any teacher close and
+  reopen any window, as with cancellation (D-11)? May the assistant who hosts it? Does that assistant
+  see the state and the reason in the day schedule?
+- **Q-04 (blocks `close-window-booking`). What are the limits of the reason?** Is a blank one refused,
+  what is the maximum length (300 characters for a cancellation), can it be changed while booking is
+  closed?
+- **Q-05 (blocks `close-window-booking`). Which windows can be closed or reopened?** One that has
+  started, has passed or is cancelled? What is the answer to closing a closed window and reopening an
+  open one? Can a closed window be cancelled?
+- **Q-06 (blocks `close-window-booking`). Which refusal wins when several apply?** Today the no-show
+  limit is reported before a cancelled window, and a cancelled window before a taken slot. Where does
+  closed booking go?
+- **Q-07 (blocks `close-window-booking`). Is D-22 enough, or does the reglament need a clause?** §2.4
+  says that booking opens immediately after the window is published and names no way to close it.
+- **Q-08. Can booking reopen by itself at a set time?** "Temporarily" does not say; D-22 describes only
+  reopening by a teacher.
+- **Q-09. Is the history of closings kept after reopening?** Related to PRD §7, question 1.

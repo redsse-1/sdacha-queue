@@ -29,6 +29,19 @@ jobs:
           set -o pipefail
           { echo '### check_refs'; echo '```'; python3 tools/check_refs.py 2>&1; echo '```'; } | tee refs.md
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: OpenSpec structure and contract lint
+        id: lint
+        continue-on-error: true
+        env:
+          OPENSPEC_TELEMETRY: "0"
+        run: |
+          npx -y @fission-ai/openspec@2.2.0 validate --all --strict
+          npx -y @redocly/cli@2.85.0 lint api/openapi.yaml
+
       - name: Breaking contract changes (oasdiff)
         run: |
           git show "origin/${{ github.base_ref }}:api/openapi.yaml" > base-openapi.yaml
@@ -58,9 +71,9 @@ jobs:
             breaking.txt
 
       - name: Red deterministic checks fail the job
-        if: steps.pr.outcome == 'failure' || steps.refs.outcome == 'failure'
+        if: steps.pr.outcome == 'failure' || steps.refs.outcome == 'failure' || steps.lint.outcome == 'failure'
         run: |
-          echo "::error::Deterministic PR checks failed — see the summary"
+          echo "::error::Deterministic PR checks failed — see the summary and the lint step"
           exit 1
 
   ai-review:

@@ -14,8 +14,9 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from tools import check_refs  # noqa: E402
 from tools.ai import context as ai_context  # noqa: E402
-from tools.ai import llm_step  # noqa: E402
+from tools.ai import llm_step, pr_checks  # noqa: E402
 from tools.support.retrieve import Retriever  # noqa: E402
 
 
@@ -199,3 +200,60 @@ def test_mcp__server_survives_an_array_instead_of_an_object():
     assert proc.returncode == 0, proc.stderr
     answer = json.loads(proc.stdout.splitlines()[0])
     assert answer["error"]["code"] == -32600
+
+
+# ---- open questions, deltas and the state map ----------------------------------------------
+
+QUESTIONS = (
+    "- **Q-01 (blocks `some-change`). Open?** Text.\n"
+    "- ~~**Q-02 (blocks `some-change`). Answered?**~~ Closed by D-01.\n"
+    "- **Q-03. Does not block?** Text.\n"
+)
+
+
+def test_open_questions__only_unanswered_blocking_ones():
+    assert check_refs.open_questions(QUESTIONS) == {"some-change": ["Q-01"]}
+
+
+@pytest.mark.parametrize("path", ["api/openapi.yaml", "backend/app/rules.py", "frontend/src/view.ts"])
+def test_pr_checks__implementation_waits_for_the_owner(path):
+    change = "openspec/changes/some-change/tasks.md"
+    assert "Q-01" in pr_checks.blocked_by_questions([change, path], QUESTIONS)[0]
+    assert pr_checks.blocked_by_questions([change, "design/state-map.md"], QUESTIONS) == []
+    assert pr_checks.blocked_by_questions(["openspec/changes/other/tasks.md", path], QUESTIONS) == []
+
+
+def test_check_refs__requirement_needs_an_existing_basis():
+    delta = "## ADDED Requirements\n\n### Requirement: X\nThe system SHALL do it ({}).\n\n#### Scenario: Y\n"
+    assert check_refs.requirement_errors("d", delta.format("D-01"), {"D-01"}) == []
+    assert "missing D-77" in check_refs.requirement_errors("d", delta.format("D-77"), {"D-01"})[0]
+    assert "no reglament reference" in check_refs.requirement_errors("d", delta.format("why not"), set())[0]
+
+
+def test_check_refs__new_window_status_and_code_need_a_state_map_row():
+    contract = check_refs.CONTRACT.read_text(encoding="utf-8")
+    state_map = check_refs.STATE_MAP.read_text(encoding="utf-8")
+    assert check_refs.state_map_errors(contract, state_map, ["SLOT_TAKEN"]) == []
+    changed = contract.replace("enum: [open, cancelled]", "enum: [open, cancelled, closed]")
+    errors = check_refs.state_map_errors(changed, state_map, ["SLOT_TAKEN", "BRAND_NEW"])
+    assert any("BRAND_NEW" in e for e in errors)
+    assert any("Window.status = closed" in e for e in errors)
+
+
+def test_context__ranges_and_owner_decisions_reach_the_agent():
+    assert ai_context.cited_points("§3.3–3.5") == ["3.3", "3.4", "3.5"]
+    excerpt = ai_context.decisions_excerpt("see D-11")
+    assert "D-11" in excerpt
+    assert "D-12" not in excerpt
+    assert ai_context.decisions_excerpt("no references") == ""
+
+
+def test_mcp__decisions_state_map_and_active_changes_are_served():
+    server = _mcp_server()
+    uris = {r["uri"] for r in server.resources()}
+    assert {"decisions://owner", "design://state-map"} <= uris
+    for uri in uris:
+        assert server.read_resource(uri)[0]
+    with pytest.raises(KeyError):
+        server.read_resource("change://../specs")
+    assert "D-11" in server.call_tool("task_context", {"issue_text": "as in D-11"})

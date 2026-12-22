@@ -22,15 +22,18 @@ on its own.
    references exist, and adds AI questions to the author (the answer must match a JSON schema).
    Human: the author answers, the owner removes `needs-*` and takes the task into work.
 2. **Specification.** The developer with an agent writes `openspec/changes/<id>/` — proposal, tasks
-   and a spec delta. Machine: `openspec validate --strict`, `check_refs`. The reviewer approves it
-   in the PR.
+   and a spec delta. What the owner has not decided goes to «Open questions» in
+   `docs/product/owner-decisions.md` as `Q-NN (blocks <change>)`. Machine: `openspec validate
+   --strict`, `check_refs` (deltas included). The reviewer approves it in the PR.
 3. **Design.** `design/screens/<screen>.html`, `design/state-map.md` («API field → component variant
    → text») and `design/DESIGN.md` — the developer with a design agent. Machine: `design` with
    `python3 design/check_contrast.py`; mockups and the audit — `npm run shoot` by hand. The reviewer
-   approves it.
+   approves it. A state that is not implemented yet is kept apart from the current rows, with a
+   link to its change.
 4. **Contract.** `api/openapi.yaml` and the bumped `info.version` — the developer with an agent.
-   Machine: `redocly lint`, `pr_checks` (the contract only together with an OpenSpec change),
-   `oasdiff breaking`. The reviewer approves it.
+   Machine: `redocly lint`, `check_refs` (every error code and `Window.status` value has a row in the
+   state map), `pr_checks` (the contract only together with an OpenSpec change; red while a question
+   blocks that change), `oasdiff breaking`. The reviewer approves it.
 5. **Code.** Backend and frontend, generated models and the client; the agent under supervision.
    Machine: generation with no diff, ruff, tsc, eslint, pytest, schemathesis, e2e. The reviewer
    approves it.

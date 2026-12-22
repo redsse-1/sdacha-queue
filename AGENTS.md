@@ -16,7 +16,7 @@ Setup:
 Before you say it is done, run all of these — they must pass with no errors:
 
 ```sh
-python3 tools/check_refs.py                                  # reglament → specs → contract
+python3 tools/check_refs.py                                  # reglament → specs, deltas → contract → state map
 npx -y @fission-ai/openspec@2.2.0 validate --all --strict    # spec structure
 npx -y @redocly/cli@2.85.0 lint api/openapi.yaml             # API contract
 (cd backend && uv run pytest -q && uv run ruff check . && uv run ruff format --check .)
@@ -46,17 +46,23 @@ Run the app:
    `docs/product/owner-decisions.md`.
 3. API shape — `api/openapi.yaml`, the single source for both backend and frontend. Error codes are
    the `ErrorCode` schema.
+4. What the screen shows — `design/state-map.md`: an API field or code → a component variant → text.
 
-Changing behaviour: spec change first, then the contract, then the code. If sources disagree, do not
-pick one yourself — stop and describe the discrepancy in the issue or PR.
+Changing behaviour: spec change first, then the state map if the screen changes, then the contract,
+then the code. If sources disagree, do not pick one yourself — stop and describe the discrepancy in
+the issue or PR.
+
+If the sources do not answer a question, add it as `Q-NN` to «Open questions» in
+`docs/product/owner-decisions.md` and stop. Do not write a `D-NN` yourself: it records the owner's
+words. While a question blocks a change, its contract and code are not touched.
 
 ## Rules
 
 - Do not change API response shapes without updating `api/openapi.yaml` in the same PR.
 - Do not hand-edit generated files (`backend/app/generated/`, `frontend/src/api/schema.d.ts`) —
   regenerate them.
-- A task that changes a booking, cancellation or attendance rule: read `.skills/rule-change/SKILL.md`
-  first.
+- A task that changes a booking, cancellation or attendance rule or a window state: read
+  `.skills/rule-change/SKILL.md` first.
 - Only the server owns time: UTC, no rounding. The UI does not compute bookability or cancellability
   — it reads `Slot.bookable` and `Booking.cancellable` from the response.
 - Everything in the repository is in English: code, identifiers, docs, UI copy, `message`

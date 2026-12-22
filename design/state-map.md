@@ -12,6 +12,8 @@ MSK time; the API uses UTC. `{…}` — a value substituted from the data.
 
 - `Window.status = cancelled` — the whole `WindowHeader` in the `cancelled` variant, no grid is shown;
   caption “Window cancelled” and the reason from its bookings; no action.
+- `Window.status = open` — the whole `WindowHeader` in the `open` variant and the slot grid by the rows
+  below.
 - `taken = false`, `bookable = true` — variant `free`, caption “Free”, the action is to select
   it (radio button).
 - the same, selected by the user — `selected`, “Selected”, button “Book {HH:MM}”.
@@ -137,3 +139,23 @@ bookings.”; the day schedule — “Could not load the day schedule.”.
 
 Empty states: for a student — “No windows this week. A teacher publishes windows in advance — check
 back later”; in the day schedule — “No windows on this day”.
+
+## 7. Proposed, not implemented: booking closed for a window
+
+The design for `openspec/changes/close-window-booking` (D-22). This is not a description of the
+running application: the rows move to §1, §3 and §4 in the PR that implements the change. The API
+fields are named in the contract step.
+
+- **Order of choice:** cancelled window → booking closed → the slot rows of §1.
+- **Window header, student** — a new `WindowHeader` variant, tag “Booking closed” and the line “Reason:
+  “{reason}””. The tag uses `--warn`, not the `--danger` of “Window cancelled”: this is a rule at work,
+  not a loss (DESIGN.md §2). Unlike a cancelled window, the slot grid stays visible.
+- **Slots** — `mine` and `taken` keep their variants. The other slots are `disabled`, without the legend
+  “Less than 2 hours to the start”.
+- **Caption clash.** “Booking closed” is now the caption of the slot variant `closed` for any
+  `bookable = false`, a no-show restriction included. In this change the slot caption is chosen by
+  `blockReason`, and “Booking closed” is left to the window.
+- **Refusal after a stale screen** — a `warn` banner “Booking in this window is closed” with the
+  reason; action: re-read the windows. The new code gets its own row in §4.
+- **Day schedule, teacher** — the same tag and reason in the window header; actions “Close booking…”
+  (a mandatory reason field) and “Reopen booking”. What an assistant sees depends on Q-03.

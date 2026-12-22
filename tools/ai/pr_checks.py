@@ -5,7 +5,9 @@
    (or the archive openspec/changes/archive/…). The order «spec → contract → code», AGENTS.md.
 2. The contract version (info.version) is bumped if the contract changed.
 3. Generated code is not edited without a contract change.
-4. An oasdiff report on breaking changes (a ready file is passed via --breaking).
+4. The contract or the code is not changed while an owner question blocks the OpenSpec change of the PR.
+5. A change in rules, use cases or screen states without an OpenSpec change is a warning.
+6. An oasdiff report on breaking changes (a ready file is passed via --breaking).
 
 Writes a Markdown report to --out and returns 1 if there are errors (warnings do not fail).
 """
@@ -14,10 +16,16 @@ from __future__ import annotations
 import argparse
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from tools.check_refs import DECISIONS, open_questions  # noqa: E402
+
 GENERATED = ("backend/app/generated/", "frontend/src/api/schema.d.ts")
+IMPLEMENTATION = ("api/openapi.yaml", "backend/app/", "frontend/src/")
+BEHAVIOUR = ("backend/app/rules.py", "backend/app/service.py", "frontend/src/view.ts")
 
 
 def git(*args: str) -> str:
@@ -28,6 +36,16 @@ def version_at(ref: str) -> str | None:
     text = git("show", f"{ref}:api/openapi.yaml")
     m = re.search(r"^info:\n(?:  .*\n)*?  version:\s*['\"]?([^'\"\n]+)", text, re.M)
     return m.group(1).strip() if m else None
+
+
+def blocked_by_questions(files: list[str], decisions_text: str) -> list[str]:
+    """The owner has not answered yet, but the PR already implements the change."""
+    if not any(f.startswith(IMPLEMENTATION) for f in files):
+        return []
+    changes = {f.split("/")[2] for f in files if f.startswith("openspec/changes/")}
+    return [f"`{change}` is implemented while the owner has not answered {', '.join(questions)} "
+            "(`docs/product/owner-decisions.md`)."
+            for change, questions in open_questions(decisions_text).items() if change in changes]
 
 
 def main() -> int:
@@ -58,6 +76,12 @@ def main() -> int:
     if generated and not contract:
         errors.append("Generated code changed without a contract change: " + ", ".join(f"`{g}`" for g in generated)
                       + ". Generated files are never edited by hand (AGENTS.md).")
+
+    errors += blocked_by_questions(files, DECISIONS.read_text(encoding="utf-8"))
+    behaviour = [f for f in files if f in BEHAVIOUR]
+    if behaviour and not spec_change:
+        warnings.append("Behaviour files changed without an OpenSpec change: "
+                        + ", ".join(f"`{f}`" for f in behaviour) + ". Fine for a refactoring, say so in the PR.")
 
     breaking = ""
     if a.breaking and Path(a.breaking).exists():

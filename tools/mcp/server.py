@@ -33,6 +33,13 @@ SPECS_DIR = ROOT / "openspec" / "specs"
 CONTRACT = ROOT / "api" / "openapi.yaml"
 AGENTS = ROOT / "AGENTS.md"
 SKILL = ROOT / ".skills" / "rule-change" / "SKILL.md"
+DECISIONS = ROOT / "docs" / "product" / "owner-decisions.md"
+STATE_MAP = ROOT / "design" / "state-map.md"
+CHANGES_DIR = ROOT / "openspec" / "changes"
+
+
+def active_changes() -> dict[str, Path]:
+    return {p.parent.name: p.parent for p in sorted(CHANGES_DIR.glob("*/proposal.md"))}
 
 
 def contract_version() -> str:
@@ -70,6 +77,25 @@ def resources() -> list[dict]:
         "description": "api/openapi.yaml — the single source of the request and response shape",
         "mimeType": "application/yaml",
     })
+    out.append({
+        "uri": "decisions://owner",
+        "name": "Owner decisions and open questions",
+        "description": "D-NN — decided; Q-NN — not decided, an agent does not answer them",
+        "mimeType": "text/markdown",
+    })
+    out.append({
+        "uri": "design://state-map",
+        "name": "State map",
+        "description": "API field or error code → component variant → text and action",
+        "mimeType": "text/markdown",
+    })
+    for change in active_changes():
+        out.append({
+            "uri": f"change://{change}",
+            "name": f"OpenSpec change «{change}» (not in force)",
+            "description": "Proposal, tasks and spec deltas of an active change",
+            "mimeType": "text/markdown",
+        })
     if AGENTS.exists():
         out.append({
             "uri": "agents://AGENTS.md",
@@ -99,6 +125,17 @@ def read_resource(uri: str) -> tuple[str, str]:
         if not p.exists():
             raise KeyError(f"no such specification: {uri}")
         return p.read_text(encoding="utf-8"), "text/markdown"
+    if uri == "decisions://owner":
+        return DECISIONS.read_text(encoding="utf-8"), "text/markdown"
+    if uri == "design://state-map":
+        return STATE_MAP.read_text(encoding="utf-8"), "text/markdown"
+    if scheme == "change":
+        folder = active_changes().get(rest)
+        if folder is None:
+            raise KeyError(f"no such active change: {uri}")
+        files = [folder / "proposal.md", folder / "tasks.md", *sorted(folder.glob("specs/*/spec.md"))]
+        return "\n\n".join(f"<!-- {f.relative_to(ROOT)} -->\n{f.read_text(encoding='utf-8')}"
+                           for f in files if f.exists()), "text/markdown"
     if uri == "contract://openapi":
         return CONTRACT.read_text(encoding="utf-8"), "application/yaml"
     if uri == "agents://AGENTS.md" and AGENTS.exists():
@@ -124,8 +161,8 @@ TOOLS = [
     },
     {
         "name": "task_context",
-        "description": "The reglament clauses an issue text references: quoted ones only, "
-                       "not the whole reglament.",
+        "description": "The reglament clauses, owner decisions (D-NN) and open questions (Q-NN) an "
+                       "issue text references: quoted ones only.",
         "inputSchema": {
             "type": "object",
             "properties": {"issue_text": {"type": "string", "description": "The whole issue text"}},
@@ -158,9 +195,10 @@ def call_tool(name: str, args: dict) -> str:
 
         text = str(args.get("issue_text", ""))
         points = ai_context.cited_points(text)
-        if not points:
-            return "The text has no §N.M or D-NN references: name a reglament clause."
-        return ai_context.reg_excerpt(points)
+        decisions = ai_context.decisions_excerpt(text)
+        if not points and not decisions:
+            return "The text has no known §N.M, D-NN or Q-NN references: name a reglament clause."
+        return "\n".join(x for x in (ai_context.reg_excerpt(points) if points else "", decisions) if x)
 
     if name == "check_refs":
         proc = subprocess.run([sys.executable, str(ROOT / "tools" / "check_refs.py")],

@@ -9,6 +9,8 @@
 ## Spec change
 
 - OpenSpec change: `openspec/changes/<id>/` (or «behaviour does not change»)
+- Open owner questions (`Q-NN`) that block this change: <!-- none / list -->
+- State map `design/state-map.md`: <!-- rows added or changed; «the screen does not change» -->
 - Contract `api/openapi.yaml`: <!-- fields, codes, version; «unchanged» -->
 - Generated code regenerated: <!-- backend/scripts/gen.sh, the frontend client -->
 
